@@ -1,0 +1,31 @@
+name: Publish HASKE firmware
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/esp32.bin', 'firmware/esp8266.bin']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: haske-firmware
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate binaries and generate update manifests
+        run: python build_manifest.py
+      - name: Publish board-specific updates
+        run: |
+          git config user.name 'haske-firmware-bot'
+          git config user.email 'haske-firmware-bot@users.noreply.github.com'
+          git add firmware/esp32/ firmware/esp8266/ 2>/dev/null || git add firmware/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Publish validated HASKE firmware'
+          git push origin HEAD:main
